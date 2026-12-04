@@ -67,6 +67,59 @@ app.use(async (req, res, next) => {
   } catch (error) {
     res.status(500).json({ error: "Database connection failed" });
   }
+
+  // ================= JWT MIDDLEWARE =================
+
+const verifyToken = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader) {
+    return res.status(401).send({ msg: "Unauthorized!" });
+  }
+
+  const token = authHeader.split(" ")[1];
+
+  if (!token) {
+    return res.status(401).send({ msg: "Unauthorized!" });
+  }
+
+  const JWKS = createRemoteJWKSet(
+    new URL(`${process.env.CLIENT_URL}/api/auth/jwks`)
+  );
+
+  try {
+    const { payload } = await jwtVerify(token, JWKS);
+    req.user = payload;
+    next();
+  } catch (error) {
+    return res.status(401).send({ msg: "Invalid token!" });
+  }
+};
+
+// Optional auth
+const optionalAuth = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader) return next();
+
+  const token = authHeader.split(" ")[1];
+
+  if (!token) return next();
+
+  try {
+    const JWKS = createRemoteJWKSet(
+      new URL(`${process.env.CLIENT_URL}/api/auth/jwks`)
+    );
+
+    const { payload } = await jwtVerify(token, JWKS);
+    req.user = payload;
+  } catch {
+    // Ignore invalid token
+  }
+
+  next();
+};
+
 });
 
 export default app;
