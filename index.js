@@ -467,9 +467,17 @@ app.post("/subscribe", async (req, res) => {
     });
   }
 });
+// ================= VERCEL EXPORT =================
 
-
-
-});
+if (process.env.NODE_ENV !== "production") {
+  app.listen(port, () => {
+    console.log(`amar server chole ${port}`);
+  });
+}
 
 export default app;
+
+
+
+
+
