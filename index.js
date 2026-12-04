@@ -386,6 +386,47 @@ app.delete("/events/:id/join", verifyToken, async (req, res) => {
     });
   }
 });
+// Events created by a user
+app.get("/my-events/:email", async (req, res) => {
+  try {
+    const events = await eventCollection
+      .find({ organizerEmail: req.params.email })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.send(events);
+  } catch (err) {
+    res.status(500).send({
+      message: "Failed to fetch your events",
+      error: err.message,
+    });
+  }
+});
+
+// Events joined by a user
+app.get("/joined-events/:email", async (req, res) => {
+  try {
+    const joins = await joinCollection
+      .find({ userEmail: req.params.email })
+      .toArray();
+
+    const eventIds = joins.map((j) => j.eventId);
+
+    if (eventIds.length === 0) return res.send([]);
+
+    const events = await eventCollection
+      .find({ _id: { $in: eventIds } })
+      .sort({ date: 1 })
+      .toArray();
+
+    res.send(events);
+  } catch (err) {
+    res.status(500).send({
+      message: "Failed to fetch joined events",
+      error: err.message,
+    });
+  }
+});
 
 
 
