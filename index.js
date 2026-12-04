@@ -236,6 +236,86 @@ app.get("/events/:id", optionalAuth, async (req, res) => {
     });
   }
 });
+// Update event (protected, owner only)
+app.put("/events/:id", verifyToken, async (req, res) => {
+  try {
+    const event = await eventCollection.findOne({
+      _id: new ObjectId(req.params.id),
+    });
+
+    if (!event) {
+      return res.status(404).send({ message: "Event not found" });
+    }
+
+    if (
+      event.organizerId !== req.user.sub &&
+      event.organizerEmail !== req.user.email
+    ) {
+      return res.status(403).send({
+        message: "You can only edit your own events",
+      });
+    }
+
+    const updates = { ...req.body, updatedAt: new Date() };
+
+    if (updates.date) updates.date = new Date(updates.date);
+
+    delete updates._id;
+    delete updates.organizerId;
+    delete updates.organizerEmail;
+
+    const result = await eventCollection.updateOne(
+      { _id: new ObjectId(req.params.id) },
+      { $set: updates }
+    );
+
+    res.send(result);
+  } catch (err) {
+    res.status(500).send({
+      message: "Failed to update event",
+      error: err.message,
+    });
+  }
+});
+
+// Delete event (protected, owner only)
+app.delete("/events/:id", verifyToken, async (req, res) => {
+  try {
+    const event = await eventCollection.findOne({
+      _id: new ObjectId(req.params.id),
+    });
+
+    if (!event) {
+      return res.status(404).send({ message: "Event not found" });
+    }
+
+    if (
+      event.organizerId !== req.user.sub &&
+      event.organizerEmail !== req.user.email
+    ) {
+      return res.status(403).send({
+        message: "You can only delete your own events",
+      });
+    }
+
+    await eventCollection.deleteOne({
+      _id: new ObjectId(req.params.id),
+    });
+
+    await joinCollection.deleteMany({
+      eventId: new ObjectId(req.params.id),
+    });
+
+    res.send({ success: true, message: "Event deleted" });
+  } catch (err) {
+    res.status(500).send({
+      message: "Failed to delete event",
+      error: err.message,
+    });
+  }
+});
+
+
 
 });
 
