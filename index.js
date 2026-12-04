@@ -427,6 +427,46 @@ app.get("/joined-events/:email", async (req, res) => {
     });
   }
 });
+// ================= SUBSCRIBERS =================
+
+app.post("/subscribe", async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).send({
+        message: "Valid email is required",
+      });
+    }
+
+    const normalized = email.toLowerCase();
+
+    const existing = await subscriberCollection.findOne({
+      email: normalized,
+    });
+
+    if (existing) {
+      return res.status(400).send({
+        message: "You are already subscribed",
+      });
+    }
+
+    await subscriberCollection.insertOne({
+      email: normalized,
+      subscribedAt: new Date(),
+    });
+
+    res.send({
+      success: true,
+      message: "Subscribed successfully",
+    });
+  } catch (err) {
+    res.status(500).send({
+      message: "Failed to subscribe",
+      error: err.message,
+    });
+  }
+});
 
 
 
