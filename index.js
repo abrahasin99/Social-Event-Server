@@ -314,6 +314,78 @@ app.delete("/events/:id", verifyToken, async (req, res) => {
     });
   }
 });
+// Join event (protected)
+app.post("/events/:id/join", verifyToken, async (req, res) => {
+  try {
+    const eventId = new ObjectId(req.params.id);
+    const event = await eventCollection.findOne({ _id: eventId });
+
+    if (!event) {
+      return res.status(404).send({ message: "Event not found" });
+    }
+
+    if (event.organizerEmail === req.user.email) {
+      return res.status(400).send({
+        message: "You are the organizer of this event",
+      });
+    }
+
+    const existing = await joinCollection.findOne({
+      eventId,
+      userEmail: req.user.email,
+    });
+
+    if (existing) {
+      return res.status(400).send({
+        message: "You have already joined this event",
+      });
+    }
+
+    if (event.capacity) {
+      const count = await joinCollection.countDocuments({ eventId });
+
+      if (count >= event.capacity) {
+        return res.status(400).send({ message: "Event is full" });
+      }
+    }
+
+    await joinCollection.insertOne({
+      eventId,
+      userId: req.user.sub,
+      userEmail: req.user.email,
+      userName: req.user.name || "",
+      joinedAt: new Date(),
+    });
+
+    res.send({ success: true, message: "Joined successfully" });
+  } catch (err) {
+    res.status(500).send({
+      message: "Failed to join event",
+      error: err.message,
+    });
+  }
+});
+
+// Leave event (protected)
+app.delete("/events/:id/join", verifyToken, async (req, res) => {
+  try {
+    const result = await joinCollection.deleteOne({
+      eventId: new ObjectId(req.params.id),
+      userEmail: req.user.email,
+    });
+
+    res.send({
+      success: true,
+      message: "Left the event",
+      result,
+    });
+  } catch (err) {
+    res.status(500).send({
+      message: "Failed to leave event",
+      error: err.message,
+    });
+  }
+});
 
 
 
