@@ -120,6 +120,47 @@ const optionalAuth = async (req, res, next) => {
   next();
 };
 
+// ================= ROUTES =================
+
+app.get("/", (req, res) => {
+  res.send("Social Development Event Platform API is running...");
+});
+
+// Create event (protected)
+app.post("/events", verifyToken, async (req, res) => {
+  try {
+    const data = req.body;
+
+    if (!data.title || !data.description || !data.location || !data.date) {
+      return res.status(400).send({ message: "Missing required fields" });
+    }
+
+    const eventDoc = {
+      title: data.title,
+      description: data.description,
+      location: data.location,
+      area: data.area || "",
+      city: data.city || "",
+      date: new Date(data.date),
+      imageUrl: data.imageUrl || "",
+      capacity: data.capacity || null,
+      organizerId: req.user.sub,
+      organizerEmail: req.user.email,
+      organizerName: req.user.name || "",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const result = await eventCollection.insertOne(eventDoc);
+    res.status(201).send(result);
+  } catch (err) {
+    res.status(500).send({
+      message: "Failed to create event",
+      error: err.message,
+    });
+  }
+});
+
 });
 
 export default app;
