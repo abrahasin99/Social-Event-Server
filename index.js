@@ -161,6 +161,82 @@ app.post("/events", verifyToken, async (req, res) => {
   }
 });
 
+// Get all events (public)
+app.get("/events", optionalAuth, async (req, res) => {
+  try {
+    const { status } = req.query;
+    const now = new Date();
+    let filter = {};
+
+    if (status === "upcoming") filter = { date: { $gte: now } };
+    else if (status === "past") filter = { date: { $lt: now } };
+
+    const events = await eventCollection
+      .find(filter)
+      .sort({ date: status === "past" ? -1 : 1 })
+      .toArray();
+
+    const userEmail = req.user?.email;
+    const joins = await joinCollection.find({}).toArray();
+
+    const enriched = events.map((e) => {
+      const eventJoins = joins.filter(
+        (j) => j.eventId.toString() === e._id.toString()
+      );
+
+      return {
+        ...e,
+        joinedCount: eventJoins.length,
+        isJoined: userEmail
+          ? eventJoins.some((j) => j.userEmail === userEmail)
+          : false,
+      };
+    });
+
+    res.send(enriched);
+  } catch (err) {
+    res.status(500).send({
+      message: "Failed to fetch events",
+      error: err.message,
+    });
+  }
+});
+
+// Get single event (public)
+app.get("/events/:id", optionalAuth, async (req, res) => {
+  try {
+    const event = await eventCollection.findOne({
+      _id: new ObjectId(req.params.id),
+    });
+
+    if (!event) {
+      return res.status(404).send({ message: "Event not found" });
+    }
+
+    const joins = await joinCollection
+      .find({ eventId: new ObjectId(req.params.id) })
+      .toArray();
+
+    res.send({
+      ...event,
+      joinedCount: joins.length,
+      isJoined: req.user?.email
+        ? joins.some((j) => j.userEmail === req.user.email)
+        : false,
+      members: joins.map((j) => ({
+        email: j.userEmail,
+        name: j.userName,
+        joinedAt: j.joinedAt,
+      })),
+    });
+  } catch (err) {
+    res.status(500).send({
+      message: "Failed to fetch event",
+      error: err.message,
+    });
+  }
+});
+
 });
 
 export default app;
